@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	sqldb_storage "github.com/storage-lock/go-sqldb-storage"
 	storage_lock "github.com/storage-lock/go-storage-lock"
 	"github.com/stretchr/testify/assert"
 )
@@ -49,4 +50,56 @@ func TestNewGormLock_NilDbRejected(t *testing.T) {
 	assert.Error(t, err)
 	_, err = NewGormLockWithOptions(context.Background(), nil, storage_lock.NewStorageLockOptionsWithLockId("t4-nil-db-opt"))
 	assert.Error(t, err)
+}
+
+// t4CountingTimeProvider 固定时间源，记录调用次数。
+type t4CountingTimeProvider struct {
+	value time.Time
+	calls int
+}
+
+func (x *t4CountingTimeProvider) GetTime(ctx context.Context) (time.Time, error) {
+	x.calls++
+	return x.value, nil
+}
+
+// T4：ORM 封装的包装结构体（gorm.DB 等）没有地方放 TimeProvider，此前经由
+// sqldb_storage 建出的 Storage 只能用数据库服务端时钟，Sweep/SweepStale
+// （走 storage.GetTime）也一并锁死在数据库时钟上。这里验证新的
+// NewGormLockFactoryWithOptions 真的把时间源落到了 Storage 一层。
+func TestNewGormLockFactoryWithOptions_StorageTimeProvider(t *testing.T) {
+	ctx := context.Background()
+	injected := time.Date(2026, 12, 25, 12, 0, 0, 123456789, time.UTC)
+	provider := &t4CountingTimeProvider{value: injected}
+
+	factory, err := NewGormLockFactoryWithOptions(ctx, testGormDB(t),
+		sqldb_storage.NewSqlDbStorageOptions().SetTimeProvider(provider))
+	assert.NoError(t, err)
+	assert.NotNil(t, factory)
+	defer func() { assert.NoError(t, factory.Shutdown(ctx)) }()
+
+	got, err := factory.Storage.GetTime(ctx)
+	assert.NoError(t, err)
+	assert.Equal(t, injected, got, "TimeProvider 没有落到 Storage 层：Sweep 仍会用数据库时钟")
+	assert.Equal(t, 1, provider.calls)
+
+	// 旧入口不受影响：不传 options 时仍走数据库自身时间（秒级，不会等于注入的纳秒值）
+	defaultFactory, err := NewGormLockFactory(testGormDB(t))
+	assert.NoError(t, err)
+	gotDefault, err := defaultFactory.Storage.GetTime(ctx)
+	assert.NoError(t, err)
+	assert.NotEqual(t, injected, gotDefault)
+}
+
+func TestNewGormLockWithStorageOptions_EndToEnd(t *testing.T) {
+	ctx := context.Background()
+	injected := time.Date(2026, 12, 25, 12, 30, 0, 0, time.UTC)
+	provider := &t4CountingTimeProvider{value: injected}
+
+	lock, err := NewGormLockWithStorageOptions(ctx, testGormDB(t), "t4-gorm-storage-options",
+		sqldb_storage.NewSqlDbStorageOptions().SetTimeProvider(provider), nil)
+	assert.NoError(t, err)
+	assert.NotNil(t, lock)
+	assert.NoError(t, lock.Lock(ctx, "owner-1"))
+	assert.NoError(t, lock.UnLock(ctx, "owner-1"))
 }
