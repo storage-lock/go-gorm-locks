@@ -2,6 +2,7 @@ package gorm_locks
 
 import (
 	"database/sql"
+	"fmt"
 	sqldb_storage "github.com/storage-lock/go-sqldb-storage"
 	"github.com/storage-lock/go-storage"
 	storage_lock_factory "github.com/storage-lock/go-storage-lock-factory"
@@ -14,6 +15,10 @@ type GormLockFactory struct {
 }
 
 func NewGormLockFactory(db *gorm.DB) (*GormLockFactory, error) {
+	if db == nil {
+		return nil, fmt.Errorf("db can not nil")
+	}
+
 	connectionManager := NewGormConnectionManager(db)
 
 	storage, err := CreateStorageForGormDb(db, connectionManager)
