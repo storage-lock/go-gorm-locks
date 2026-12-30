@@ -6,8 +6,8 @@ require (
 	github.com/DATA-DOG/go-sqlmock v1.5.2
 	github.com/mattn/go-sqlite3 v1.14.22
 	github.com/storage-lock/go-sqldb-storage v0.1.2
-	github.com/storage-lock/go-storage v0.1.1
-	github.com/storage-lock/go-storage-lock v0.3.2
+	github.com/storage-lock/go-storage v0.2.0
+	github.com/storage-lock/go-storage-lock v0.3.8
 	github.com/storage-lock/go-storage-lock-factory v0.0.2
 	github.com/stretchr/testify v1.11.1
 	gorm.io/driver/sqlite v1.5.7
