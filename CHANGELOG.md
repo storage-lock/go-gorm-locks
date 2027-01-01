@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- fix: `GormConnectionManager.Take` 在 `gorm.DB` 为 nil 时会 nil 解引用 panic 打挂进程，改为返回错误；`Return`/`Shutdown` 落实为"借用不释放"语义并写清理由。
+- test: 新增 `connection_manager_contract_test.go`（共享池句柄同一性、Return/Shutdown 后池仍可用、nil DB 报错）。
+
 - ci: workflow 改用 `go-version-file` 读取 go.mod 的 Go 版本，不再写死 1.23/1.25
 
 ## v0.1.4
